@@ -1,0 +1,21 @@
+services:
+  tubearchivist-telegram-bot:
+    build: .
+    image: tubearchivist-telegram-bot:latest
+    container_name: tubearchivist-telegram-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HEARTBEAT_FILE: /tmp/ta-bot-heartbeat
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
