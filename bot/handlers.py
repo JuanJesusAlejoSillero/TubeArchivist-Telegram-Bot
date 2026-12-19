@@ -121,6 +121,24 @@ class BotHandlers:
             return
         await self._reply(message, formatting.format_task(task_id, task))
 
+    async def cmd_rescan(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not self._is_allowed(update) or update.effective_message is None:
+            return
+        message = update.effective_message
+        await self._typing(context, message.chat_id)
+        try:
+            result = await self.ta_client.start_task("update_subscribed")
+        except TAError as exc:
+            await self._reply(message, formatting.format_error(exc))
+            return
+        await self._reply(message, formatting.format_rescan_started(result))
+        if (
+            self.config.ta_follow_task
+            and result.task_id
+            and self.config.ta_follow_timeout > 0
+        ):
+            self._start_follow_up(message.chat_id, result.task_id)
+
     # ------------------------------------------------------------------ messages
 
     async def handle_message(

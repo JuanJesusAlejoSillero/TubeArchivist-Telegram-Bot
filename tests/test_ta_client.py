@@ -226,3 +226,57 @@ async def test_get_tasks_by_name_fallback_path() -> None:
         "/api/task/by-name/download_pending/",
         "/api/task-name/download_pending/",
     ]
+
+
+@pytest.mark.asyncio
+async def test_start_task_primary_path() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["method"] = request.method
+        seen["path"] = request.url.path
+        return httpx.Response(
+            200,
+            json={"message": "rescan started", "task_id": "rescan-1"},
+        )
+
+    client = make_client(handler)
+    result = await client.start_task("update_subscribed")
+    await client.close()
+
+    assert result.task_id == "rescan-1"
+    assert result.message == "rescan started"
+    assert seen == {"method": "POST", "path": "/api/task/by-name/update_subscribed/"}
+
+
+@pytest.mark.asyncio
+async def test_start_task_fallback_path() -> None:
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        if request.url.path.startswith("/api/task/by-name/"):
+            return httpx.Response(404, json={"detail": "not found"})
+        return httpx.Response(200, json={"task_id": "rescan-2"})
+
+    client = make_client(handler)
+    result = await client.start_task("update_subscribed")
+    await client.close()
+
+    assert result.task_id == "rescan-2"
+    assert result.message == "task started"
+    assert paths == [
+        "/api/task/by-name/update_subscribed/",
+        "/api/task-name/update_subscribed/",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_start_task_not_found() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={"error": "task name not found"})
+
+    client = make_client(handler)
+    with pytest.raises(TAError, match="could not start task update_subscribed"):
+        await client.start_task("update_subscribed")
+    await client.close()

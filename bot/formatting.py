@@ -7,7 +7,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from .extractor import ExtractedItem
-from .ta_client import QueueResult, TAError
+from .ta_client import QueueResult, TAError, TaskStartResult
 
 MAX_ITEM_LENGTH = 80
 MAX_QUEUE_ITEMS = 20
@@ -41,6 +41,7 @@ def format_help() -> str:
         "/help – Show this help\n"
         "/status – Show the pending download queue\n"
         "/task &lt;id&gt; – Show the status of a TubeArchivist task\n"
+        "/rescan – Rescan TubeArchivist subscriptions for missing videos\n"
         "/ping – Check the connection to TubeArchivist\n"
         "/id – Show your Telegram user ID and chat ID\n\n"
         "<b>Supported input</b>\n"
@@ -200,6 +201,14 @@ def format_download_finished(task_id: str, task: dict[str, Any]) -> str:
         f"ℹ️ Download task finished with status "
         f"<b>{escape(status or 'UNKNOWN')}</b>."
     )
+
+
+def format_rescan_started(result: TaskStartResult) -> str:
+    lines = ["🔄 <b>Subscription rescan started.</b>"]
+    if result.task_id:
+        lines.append(f"Task ID: <code>{escape(result.task_id)}</code>")
+    lines.append("Missing videos will be added to the download queue.")
+    return "\n".join(lines)
 
 
 def format_error(exc: TAError) -> str:

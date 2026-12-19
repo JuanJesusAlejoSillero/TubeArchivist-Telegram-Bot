@@ -460,3 +460,43 @@ async def test_follow_up_timeout_message() -> None:
     messages = sent_messages(request)
     assert len(messages) == 2
     assert "still" in messages[1]["text"]
+
+
+@pytest.mark.asyncio
+async def test_rescan_command() -> None:
+    bot, request = make_bot()
+    seen: list[tuple[str, str]] = []
+
+    def ta_handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.method, req.url.path))
+        return httpx.Response(200, json={"task_id": "rescan-1", "message": "started"})
+
+    ta = make_ta(ta_handler)
+    handlers = BotHandlers(make_config(), ta, bot)
+    await handlers.cmd_rescan(
+        make_update(bot, text="/rescan", entities=command_entities("/rescan")),
+        FakeContext(bot),
+    )
+    await ta.close()
+
+    assert seen == [("POST", "/api/task/by-name/update_subscribed/")]
+    messages = sent_messages(request)
+    assert len(messages) == 1
+    assert "Subscription rescan started" in messages[0]["text"]
+    assert "rescan-1" in messages[0]["text"]
+
+
+@pytest.mark.asyncio
+async def test_rescan_command_error() -> None:
+    bot, request = make_bot()
+    ta = make_ta(lambda r: httpx.Response(404, json={"error": "task name not found"}))
+    handlers = BotHandlers(make_config(), ta, bot)
+    await handlers.cmd_rescan(
+        make_update(bot, text="/rescan", entities=command_entities("/rescan")),
+        FakeContext(bot),
+    )
+    await ta.close()
+
+    messages = sent_messages(request)
+    assert len(messages) == 1
+    assert "could not start task" in messages[0]["text"]

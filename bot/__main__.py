@@ -27,6 +27,7 @@ COMMANDS = [
     BotCommand("help", "Show help"),
     BotCommand("status", "Show the pending download queue"),
     BotCommand("task", "Show the status of a TubeArchivist task"),
+    BotCommand("rescan", "Rescan TubeArchivist subscriptions"),
     BotCommand("ping", "Check the connection to TubeArchivist"),
     BotCommand("id", "Show your Telegram user and chat IDs"),
 ]
@@ -106,6 +107,7 @@ def build_application(config: Config) -> Application:
     application.add_handler(CommandHandler("help", handlers.cmd_help))
     application.add_handler(CommandHandler("status", handlers.cmd_status))
     application.add_handler(CommandHandler("task", handlers.cmd_task))
+    application.add_handler(CommandHandler("rescan", handlers.cmd_rescan))
     application.add_handler(CommandHandler("ping", handlers.cmd_ping))
     application.add_handler(CommandHandler("id", handlers.cmd_id))
     application.add_handler(

@@ -20,6 +20,14 @@ class QueueResult:
     message: str
 
 
+@dataclass(frozen=True, slots=True)
+class TaskStartResult:
+    """Result of a successful ``POST /api/task/by-name/<name>/`` call."""
+
+    task_id: str | None
+    message: str
+
+
 class TAError(Exception):
     """A user-facing TubeArchivist error."""
 
@@ -141,6 +149,12 @@ class TAClient:
         if response.status_code not in (200, 201):
             raise self._error(response)
 
+        task_id, message = self._parse_task_start(response, "add to queue task started")
+        return QueueResult(task_id=task_id, message=message)
+
+    def _parse_task_start(
+        self, response: httpx.Response, default_message: str
+    ) -> tuple[str | None, str]:
         data = self._json(response)
         if not isinstance(data, dict):
             raise TAError(
@@ -153,8 +167,25 @@ class TAClient:
             task_id = str(task_id)
         message = data.get("message")
         if not isinstance(message, str) or not message.strip():
-            message = "add to queue task started"
-        return QueueResult(task_id=task_id or None, message=message.strip())
+            message = default_message
+        return task_id or None, message.strip()
+
+    async def start_task(self, task_name: str) -> TaskStartResult:
+        encoded = quote(task_name, safe="")
+        detail = ""
+        for path in (f"/api/task/by-name/{encoded}/", f"/api/task-name/{encoded}/"):
+            response = await self._request("POST", path)
+            if response.status_code == 404:
+                detail = self._detail(response)
+                continue
+            if response.status_code not in (200, 201):
+                raise self._error(response)
+            task_id, message = self._parse_task_start(response, "task started")
+            return TaskStartResult(task_id=task_id, message=message)
+        message = f"TubeArchivist could not start task {task_name} (404)"
+        if detail:
+            message = f"{message}: {detail}"
+        raise TAError(message, status=404)
 
     async def get_queue(self) -> list[dict[str, Any]]:
         response = await self._request("GET", "/api/download/", params={"filter": "pending"})

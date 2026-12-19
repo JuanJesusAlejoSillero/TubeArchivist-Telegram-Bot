@@ -10,7 +10,7 @@ A small Telegram bot that accepts YouTube URLs or IDs and queues them for downlo
 - Batches all links from one message into a single `POST /api/download/` request.
 - Replies with the TubeArchivist `task_id` and optionally follows the task until it finishes.
 - Whitelist of allowed Telegram user IDs.
-- Commands: `/start`, `/help`, `/status`, `/task <id>`, `/ping`, `/id`.
+- Commands: `/start`, `/help`, `/status`, `/task <id>`, `/rescan`, `/ping`, `/id`.
 - HTML-safe replies, graceful shutdown, Docker healthcheck, non-root container.
 
 ## Configuration
@@ -97,6 +97,13 @@ bot works behind NAT and rootless Docker. The only outbound access needed is to
    `GET /api/task/by-name/download_pending/` (falling back to `/api/task-name/` on
    older versions) for a new download task and reports whether the download
    succeeded or failed (e.g. YouTube bot detection).
+
+### Rescan subscriptions
+
+`/rescan` starts the `update_subscribed` task via
+`POST /api/task/by-name/update_subscribed/` (falling back to `/api/task-name/` on
+older versions), which scans subscribed channels and playlists for missing videos
+and adds them to the download queue.
 
 ## License
 

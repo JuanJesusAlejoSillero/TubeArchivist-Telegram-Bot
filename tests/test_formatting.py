@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from bot import formatting
 from bot.extractor import ExtractedItem
-from bot.ta_client import QueueResult, TAError
+from bot.ta_client import QueueResult, TAError, TaskStartResult
 
 
 def test_escape_html() -> None:
@@ -127,3 +127,16 @@ def test_format_download_finished_variants() -> None:
     )
     assert "revoked" in formatting.format_download_finished("d1", {"status": "REVOKED"})
     assert "UNKNOWN" in formatting.format_download_finished("d1", {})
+
+
+def test_format_rescan_started() -> None:
+    text = formatting.format_rescan_started(
+        TaskStartResult(task_id="rescan-1", message="rescan started")
+    )
+    assert "Subscription rescan started" in text
+    assert "rescan-1" in text
+
+
+def test_format_rescan_started_without_task_id() -> None:
+    text = formatting.format_rescan_started(TaskStartResult(task_id=None, message="ok"))
+    assert "Task ID" not in text
