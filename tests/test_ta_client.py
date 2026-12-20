@@ -280,3 +280,46 @@ async def test_start_task_not_found() -> None:
     with pytest.raises(TAError, match="could not start task update_subscribed"):
         await client.start_task("update_subscribed")
     await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("kind", "key", "path"),
+    [
+        ("video", "dQw4w9WgXcQ", "/api/video/dQw4w9WgXcQ/"),
+        ("playlist", "PL123", "/api/playlist/PL123/"),
+        ("channel", "UC123", "/api/channel/UC123/"),
+    ],
+)
+async def test_item_exists(kind: str, key: str, path: str) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        return httpx.Response(200, json={"youtube_id": key})
+
+    client = make_client(handler)
+    assert await client.item_exists(kind, key) is True
+    await client.close()
+    assert seen == [path]
+
+
+@pytest.mark.asyncio
+async def test_item_exists_not_found() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={"detail": "not found"})
+
+    client = make_client(handler)
+    assert await client.item_exists("video", "missing") is False
+    await client.close()
+
+
+@pytest.mark.asyncio
+async def test_item_exists_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"detail": "boom"})
+
+    client = make_client(handler)
+    with pytest.raises(TAError, match="server error"):
+        await client.item_exists("video", "abc")
+    await client.close()

@@ -17,6 +17,7 @@ class ExtractedItem:
     kind: ItemKind
     value: str
     source: str
+    key: str = ""
 
 
 _URL_RE = re.compile(
@@ -132,7 +133,7 @@ def extract_items(text: str) -> list[ExtractedItem]:
         if dedupe_key in seen:
             return
         seen.add(dedupe_key)
-        items.append(ExtractedItem(kind=kind, value=value, source=source))
+        items.append(ExtractedItem(kind=kind, value=value, source=source, key=key))
 
     spans: list[tuple[int, int]] = []
     for match in _URL_RE.finditer(text):

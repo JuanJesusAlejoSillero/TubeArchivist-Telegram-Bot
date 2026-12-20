@@ -30,11 +30,23 @@ def make_config(**overrides: Any) -> Config:
     return Config(**values)
 
 
-def make_ta(handler: Any) -> TAClient:
+def make_ta(handler: Any, existing: set[str] | None = None) -> TAClient:
+    existing = existing or set()
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        for prefix in ("/api/video/", "/api/playlist/", "/api/channel/"):
+            if path.startswith(prefix):
+                key = path[len(prefix) :].strip("/")
+                if key in existing:
+                    return httpx.Response(200, json={"youtube_id": key})
+                return httpx.Response(404, json={"detail": "not found"})
+        return handler(request)
+
     return TAClient(
         host="https://ta.example.com",
         token="secret",
-        transport=httpx.MockTransport(handler),
+        transport=httpx.MockTransport(wrapped),
     )
 
 
@@ -500,3 +512,51 @@ async def test_rescan_command_error() -> None:
     messages = sent_messages(request)
     assert len(messages) == 1
     assert "could not start task" in messages[0]["text"]
+
+
+@pytest.mark.asyncio
+async def test_existing_items_are_skipped() -> None:
+    bot, request = make_bot()
+    queued: list[list[str]] = []
+
+    def ta_handler(req: httpx.Request) -> httpx.Response:
+        import json
+
+        queued.append([item["youtube_id"] for item in json.loads(req.content)["data"]])
+        return httpx.Response(200, json={"task_id": "task-1"})
+
+    ta = make_ta(ta_handler, existing={"dQw4w9WgXcQ"})
+    handlers = BotHandlers(make_config(), ta, bot)
+    text = "https://youtu.be/dQw4w9WgXcQ https://youtu.be/aaaaaaaaaa1"
+    await handlers.handle_message(make_update(bot, text=text), FakeContext(bot))
+    await ta.close()
+
+    assert queued == [["https://youtu.be/aaaaaaaaaa1"]]
+    messages = sent_messages(request)
+    assert len(messages) == 2
+    assert "Already in TubeArchivist" in messages[0]["text"]
+    assert "dQw4w9WgXcQ" in messages[0]["text"]
+    assert "Queued <b>1</b> item" in messages[1]["text"]
+
+
+@pytest.mark.asyncio
+async def test_all_items_existing_queues_nothing() -> None:
+    bot, request = make_bot()
+    called: list[str] = []
+
+    def ta_handler(req: httpx.Request) -> httpx.Response:
+        called.append(req.url.path)
+        return httpx.Response(200, json={"task_id": "task-1"})
+
+    ta = make_ta(ta_handler, existing={"dQw4w9WgXcQ"})
+    handlers = BotHandlers(make_config(), ta, bot)
+    await handlers.handle_message(
+        make_update(bot, text="https://youtu.be/dQw4w9WgXcQ"), FakeContext(bot)
+    )
+    await ta.close()
+
+    assert called == []
+    messages = sent_messages(request)
+    assert len(messages) == 1
+    assert "Already in TubeArchivist" in messages[0]["text"]
+    assert "Nothing new to queue" in messages[0]["text"]

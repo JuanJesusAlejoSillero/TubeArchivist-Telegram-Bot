@@ -238,6 +238,22 @@ class TAClient:
             return []
         raise TAError(f"Task name {task_name} was not found in TubeArchivist.", status=404)
 
+    async def item_exists(self, kind: str, key: str) -> bool:
+        prefix = {
+            "video": "/api/video/",
+            "playlist": "/api/playlist/",
+            "channel": "/api/channel/",
+        }.get(kind)
+        if prefix is None:
+            return False
+        encoded = quote(key, safe="")
+        response = await self._request("GET", f"{prefix}{encoded}/")
+        if response.status_code == 200:
+            return True
+        if response.status_code == 404:
+            return False
+        raise self._error(response)
+
     async def ping(self) -> dict[str, Any]:
         response = await self._request("GET", "/api/ping/")
         if response.status_code != 200:

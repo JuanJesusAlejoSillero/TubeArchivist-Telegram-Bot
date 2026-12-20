@@ -140,3 +140,17 @@ def test_format_rescan_started() -> None:
 def test_format_rescan_started_without_task_id() -> None:
     text = formatting.format_rescan_started(TaskStartResult(task_id=None, message="ok"))
     assert "Task ID" not in text
+
+
+def test_format_already_exists() -> None:
+    items = [ExtractedItem("video", "https://youtu.be/dQw4w9WgXcQ", "x", "dQw4w9WgXcQ")]
+    text = formatting.format_already_exists(items)
+    assert "Already in TubeArchivist" in text
+    assert "dQw4w9WgXcQ" in text
+    assert "Nothing new to queue" not in text
+
+
+def test_format_already_exists_all() -> None:
+    items = [ExtractedItem("video", "abc", "abc", "abc")]
+    text = formatting.format_already_exists(items, all_existing=True)
+    assert "Nothing new to queue" in text

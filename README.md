@@ -7,6 +7,8 @@ A small Telegram bot that accepts YouTube URLs or IDs and queues them for downlo
 
 - Extracts YouTube video, playlist and channel URLs (including `youtu.be`, `/shorts/`,
   `/live/`, `/embed/`, `@handle`, `/channel/`, `/c/`, `/user/`) and bare IDs.
+- Checks whether each video, playlist or channel already exists in TubeArchivist and
+  skips the ones that do.
 - Batches all links from one message into a single `POST /api/download/` request.
 - Replies with the TubeArchivist `task_id` and optionally follows the task until it finishes.
 - Whitelist of allowed Telegram user IDs.
@@ -88,12 +90,14 @@ bot works behind NAT and rootless Docker. The only outbound access needed is to
 
 1. A whitelisted user sends a message containing one or more YouTube links or IDs.
 2. The bot extracts and deduplicates the items.
-3. Items are sent to `POST {TA_HOST}/api/download/?autostart=true` in chunks of
+3. Each item is checked against `GET /api/video/<id>/`, `/api/playlist/<id>/` or
+   `/api/channel/<id>/`; items that already exist are reported and skipped.
+4. Remaining items are sent to `POST {TA_HOST}/api/download/?autostart=true` in chunks of
    `MAX_URLS_PER_REQUEST` as `{"data": [{"youtube_id": ..., "status": "pending"}]}`.
-4. The bot replies with the returned `task_id` and, if enabled, polls the task
+5. The bot replies with the returned `task_id` and, if enabled, polls the task
    (`/api/task/by-id/<id>/`, falling back to `/api/task-id/<id>/` for older
    TubeArchivist versions) until it finishes.
-5. When `TA_FOLLOW_DOWNLOAD` is enabled, the bot then watches
+6. When `TA_FOLLOW_DOWNLOAD` is enabled, the bot then watches
    `GET /api/task/by-name/download_pending/` (falling back to `/api/task-name/` on
    older versions) for a new download task and reports whether the download
    succeeded or failed (e.g. YouTube bot detection).

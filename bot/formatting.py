@@ -97,6 +97,17 @@ def format_queue_success(items: Sequence[ExtractedItem], result: QueueResult) ->
     return "\n".join(lines)
 
 
+def format_already_exists(
+    items: Sequence[ExtractedItem], *, all_existing: bool = False
+) -> str:
+    lines = ["ℹ️ <b>Already in TubeArchivist</b> (skipped):"]
+    lines.extend(_format_item_lines(items))
+    if all_existing:
+        lines.append("")
+        lines.append("Nothing new to queue.")
+    return "\n".join(lines)
+
+
 def format_queue_error(items: Sequence[ExtractedItem], exc: TAError) -> str:
     count = len(items)
     noun = "item" if count == 1 else "items"

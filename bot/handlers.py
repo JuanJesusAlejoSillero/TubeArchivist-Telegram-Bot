@@ -161,10 +161,39 @@ class BotHandlers:
             return
 
         await self._typing(context, message.chat_id)
+        existing, new_items = await self._split_existing(items)
+        if existing:
+            await self._reply(
+                message,
+                formatting.format_already_exists(existing, all_existing=not new_items),
+            )
+        if not new_items:
+            return
         chunk_size = self.config.max_urls_per_request
-        for start in range(0, len(items), chunk_size):
-            chunk = items[start : start + chunk_size]
+        for start in range(0, len(new_items), chunk_size):
+            chunk = new_items[start : start + chunk_size]
             await self._queue_chunk(message, chunk)
+
+    async def _split_existing(
+        self, items: Sequence[ExtractedItem]
+    ) -> tuple[list[ExtractedItem], list[ExtractedItem]]:
+        existing: list[ExtractedItem] = []
+        new_items: list[ExtractedItem] = []
+        for item in items:
+            if item.key and item.kind in {"video", "playlist", "channel"}:
+                try:
+                    if await self.ta_client.item_exists(item.kind, item.key):
+                        existing.append(item)
+                        continue
+                except TAError as exc:
+                    logger.info(
+                        "Could not check whether %s %s exists: %s",
+                        item.kind,
+                        item.key,
+                        exc.message,
+                    )
+            new_items.append(item)
+        return existing, new_items
 
     async def _queue_chunk(self, message: Message, items: Sequence[ExtractedItem]) -> None:
         try:
